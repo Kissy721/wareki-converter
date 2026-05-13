@@ -1,0 +1,609 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>和暦・西暦変換ツール</title>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Serif+JP:wght@400;500;700&family=Noto+Sans+JP:wght@300;400;500&display=swap" rel="stylesheet">
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --ink: #1a1208;
+    --ink-light: #4a3f2f;
+    --ink-muted: #8a7a65;
+    --paper: #f7f3ec;
+    --paper-dark: #ede8df;
+    --paper-darker: #e0d9ce;
+    --accent: #8b2c2c;
+    --accent-light: #b54040;
+    --accent-pale: #f0dada;
+    --gold: #c09040;
+    --gold-light: #e8c878;
+    --border: #c8bfb0;
+    --shadow: rgba(26,18,8,0.12);
+  }
+
+  body {
+    font-family: 'Noto Sans JP', sans-serif;
+    background: var(--paper);
+    color: var(--ink);
+    min-height: 100vh;
+    padding: 0;
+    position: relative;
+    overflow-x: hidden;
+  }
+
+  /* 和紙テクスチャ風背景 */
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background-image:
+      repeating-linear-gradient(0deg, transparent, transparent 40px, rgba(180,160,120,0.04) 40px, rgba(180,160,120,0.04) 41px),
+      repeating-linear-gradient(90deg, transparent, transparent 40px, rgba(180,160,120,0.03) 40px, rgba(180,160,120,0.03) 41px);
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  .page {
+    position: relative;
+    z-index: 1;
+    max-width: 680px;
+    margin: 0 auto;
+    padding: 3rem 2rem 4rem;
+  }
+
+  /* ヘッダー */
+  header {
+    text-align: center;
+    margin-bottom: 3rem;
+    position: relative;
+  }
+
+  header::after {
+    content: '';
+    display: block;
+    width: 120px;
+    height: 2px;
+    background: linear-gradient(90deg, transparent, var(--gold), transparent);
+    margin: 1.5rem auto 0;
+  }
+
+  .header-en {
+    font-family: 'Noto Sans JP', sans-serif;
+    font-size: 11px;
+    font-weight: 300;
+    letter-spacing: 0.3em;
+    color: var(--ink-muted);
+    text-transform: uppercase;
+    margin-bottom: 0.75rem;
+  }
+
+  h1 {
+    font-family: 'Noto Serif JP', serif;
+    font-size: clamp(1.6rem, 5vw, 2.2rem);
+    font-weight: 700;
+    color: var(--ink);
+    letter-spacing: 0.1em;
+    line-height: 1.3;
+  }
+
+  h1 span {
+    color: var(--accent);
+  }
+
+  .subtitle {
+    font-size: 13px;
+    color: var(--ink-muted);
+    margin-top: 0.5rem;
+    letter-spacing: 0.05em;
+  }
+
+  /* メインカード */
+  .card {
+    background: white;
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    padding: 2rem;
+    margin-bottom: 1.25rem;
+    box-shadow: 0 2px 12px var(--shadow), 0 1px 3px rgba(26,18,8,0.06);
+    position: relative;
+  }
+
+  .card::before {
+    content: '';
+    position: absolute;
+    top: 0; left: 0; right: 0;
+    height: 3px;
+    background: linear-gradient(90deg, var(--accent), var(--gold));
+    border-radius: 4px 4px 0 0;
+  }
+
+  .card-title {
+    font-family: 'Noto Serif JP', serif;
+    font-size: 14px;
+    font-weight: 500;
+    color: var(--ink-muted);
+    letter-spacing: 0.15em;
+    margin-bottom: 1.5rem;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .card-title::before {
+    content: '◆';
+    color: var(--accent);
+    font-size: 10px;
+  }
+
+  /* フォームレイアウト */
+  .form-row {
+    display: grid;
+    grid-template-columns: 1fr 140px auto;
+    gap: 12px;
+    align-items: end;
+  }
+
+  @media (max-width: 480px) {
+    .form-row { grid-template-columns: 1fr 100px; }
+    .form-row button { grid-column: 1 / -1; }
+  }
+
+  .field { display: flex; flex-direction: column; gap: 6px; }
+
+  label {
+    font-size: 12px;
+    color: var(--ink-muted);
+    letter-spacing: 0.1em;
+    font-weight: 500;
+  }
+
+  select, input[type=number] {
+    width: 100%;
+    padding: 10px 12px;
+    border: 1px solid var(--border);
+    border-radius: 3px;
+    background: var(--paper);
+    color: var(--ink);
+    font-family: 'Noto Sans JP', sans-serif;
+    font-size: 14px;
+    appearance: none;
+    -webkit-appearance: none;
+    transition: border-color 0.2s, box-shadow 0.2s;
+    outline: none;
+  }
+
+  select {
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='M1 1l5 5 5-5' stroke='%238a7a65' stroke-width='1.5' fill='none' stroke-linecap='round'/%3E%3C/svg%3E");
+    background-repeat: no-repeat;
+    background-position: right 12px center;
+    padding-right: 36px;
+    cursor: pointer;
+  }
+
+  select:focus, input[type=number]:focus {
+    border-color: var(--accent);
+    box-shadow: 0 0 0 3px rgba(139,44,44,0.1);
+  }
+
+  input[type=number]::-webkit-inner-spin-button { opacity: 0.5; }
+
+  button {
+    padding: 10px 24px;
+    background: var(--accent);
+    color: white;
+    border: none;
+    border-radius: 3px;
+    font-family: 'Noto Sans JP', sans-serif;
+    font-size: 14px;
+    font-weight: 500;
+    letter-spacing: 0.1em;
+    cursor: pointer;
+    transition: background 0.2s, transform 0.1s;
+    white-space: nowrap;
+  }
+
+  button:hover { background: var(--accent-light); }
+  button:active { transform: scale(0.97); }
+
+  .error {
+    font-size: 13px;
+    color: var(--accent);
+    margin-top: 10px;
+    display: none;
+    padding: 8px 12px;
+    background: var(--accent-pale);
+    border-radius: 3px;
+    border-left: 3px solid var(--accent);
+  }
+
+  .note {
+    font-size: 12px;
+    color: var(--ink-muted);
+    margin-top: 1rem;
+    line-height: 1.8;
+    padding-top: 1rem;
+    border-top: 1px dashed var(--border);
+  }
+
+  /* 結果カード */
+  .result-card {
+    display: none;
+    background: white;
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    overflow: hidden;
+    box-shadow: 0 2px 12px var(--shadow);
+    animation: fadeIn 0.3s ease;
+  }
+
+  @keyframes fadeIn {
+    from { opacity: 0; transform: translateY(8px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+
+  .result-header {
+    background: linear-gradient(135deg, var(--ink) 0%, #2d2010 100%);
+    padding: 1.25rem 1.75rem;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    flex-wrap: wrap;
+  }
+
+  .era-badge {
+    font-family: 'Noto Serif JP', serif;
+    font-size: 18px;
+    font-weight: 700;
+    color: white;
+    letter-spacing: 0.1em;
+  }
+
+  .period-tag {
+    font-size: 11px;
+    padding: 3px 10px;
+    border-radius: 2px;
+    border: 1px solid rgba(192,144,64,0.5);
+    color: var(--gold-light);
+    letter-spacing: 0.1em;
+  }
+
+  .result-body { padding: 0; }
+
+  .result-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 1rem 1.75rem;
+    border-bottom: 1px solid var(--paper-darker);
+    gap: 12px;
+  }
+
+  .result-row:last-child { border-bottom: none; }
+
+  .result-label {
+    font-size: 13px;
+    color: var(--ink-muted);
+    letter-spacing: 0.08em;
+    flex-shrink: 0;
+  }
+
+  .result-value {
+    font-family: 'Noto Serif JP', serif;
+    font-size: 24px;
+    font-weight: 700;
+    color: var(--ink);
+    text-align: right;
+  }
+
+  .result-value.large { font-size: 28px; color: var(--accent); }
+
+  .result-note {
+    font-size: 13px;
+    color: var(--ink-muted);
+    margin-left: 6px;
+    font-family: 'Noto Sans JP', sans-serif;
+    font-weight: 300;
+  }
+
+  .eto-value {
+    font-family: 'Noto Serif JP', serif;
+    font-size: 20px;
+    color: var(--gold);
+    text-align: right;
+  }
+
+  .parallel-value {
+    font-size: 14px;
+    color: var(--ink-light);
+    text-align: right;
+    line-height: 1.7;
+  }
+
+  /* フッター */
+  footer {
+    text-align: center;
+    margin-top: 3rem;
+    padding-top: 1.5rem;
+    border-top: 1px solid var(--border);
+  }
+
+  footer p {
+    font-size: 12px;
+    color: var(--ink-muted);
+    letter-spacing: 0.08em;
+    line-height: 2;
+  }
+
+  /* 装飾 */
+  .ornament {
+    text-align: center;
+    color: var(--gold);
+    font-size: 18px;
+    letter-spacing: 0.5em;
+    margin: 2rem 0;
+    opacity: 0.6;
+  }
+</style>
+</head>
+<body>
+<div class="page">
+
+  <header>
+    <p class="header-en">Japanese Era Converter</p>
+    <h1>和暦<span>・</span>西暦<br>変換ツール</h1>
+    <p class="subtitle">南北朝時代（1334年〜）から令和まで対応</p>
+  </header>
+
+  <div class="card">
+    <p class="card-title">元号と年を入力</p>
+    <div class="form-row">
+      <div class="field">
+        <label for="era">元号</label>
+        <select id="era"></select>
+      </div>
+      <div class="field">
+        <label for="year">年</label>
+        <input type="number" id="year" min="1" value="1" />
+      </div>
+      <button onclick="convert()">変換</button>
+    </div>
+    <p class="error" id="error-msg"></p>
+    <p class="note">
+      ※南北朝時代は南朝・北朝で異なる元号が並立していました。<br>
+      ※元号の切り替わりは旧暦のため、西暦との対応は概算です。
+    </p>
+  </div>
+
+  <div class="result-card" id="result-card">
+    <div class="result-header">
+      <span class="era-badge" id="era-badge"></span>
+      <span class="period-tag" id="period-tag"></span>
+    </div>
+    <div class="result-body">
+      <div class="result-row">
+        <span class="result-label">西暦（概算）</span>
+        <span class="result-value large" id="res-seireki"></span>
+      </div>
+      <div class="result-row" id="age-row">
+        <span class="result-label">その年生まれの現在の年齢</span>
+        <div>
+          <span class="result-value" id="res-age"></span>
+          <span class="result-note" id="res-note"></span>
+        </div>
+      </div>
+      <div class="result-row">
+        <span class="result-label">干支（えと）</span>
+        <span class="eto-value" id="res-eto"></span>
+      </div>
+      <div class="result-row" id="parallel-row" style="display:none">
+        <span class="result-label">並立する元号</span>
+        <span class="parallel-value" id="res-parallel"></span>
+      </div>
+    </div>
+  </div>
+
+  <div class="ornament">✦ ✦ ✦</div>
+
+  <footer>
+    <p>南北朝〜令和 全元号対応 ／ 干支・並立元号表示<br>
+    ※年齢は2026年時点の概算です。</p>
+  </footer>
+
+</div>
+
+<script>
+const eras = [
+  {key:'reiwa',   name:'令和',       start:2019, end:2099, period:'近現代'},
+  {key:'heisei',  name:'平成',       start:1989, end:2019, period:'近現代'},
+  {key:'showa',   name:'昭和',       start:1926, end:1989, period:'近現代'},
+  {key:'taisho',  name:'大正',       start:1912, end:1926, period:'近現代'},
+  {key:'meiji',   name:'明治',       start:1868, end:1912, period:'近現代'},
+  {key:'keio',    name:'慶応',       start:1865, end:1868, period:'江戸時代'},
+  {key:'genji',   name:'元治',       start:1864, end:1865, period:'江戸時代'},
+  {key:'bunkyu',  name:'文久',       start:1861, end:1864, period:'江戸時代'},
+  {key:'manen',   name:'万延',       start:1860, end:1861, period:'江戸時代'},
+  {key:'ansei',   name:'安政',       start:1854, end:1860, period:'江戸時代'},
+  {key:'kaei',    name:'嘉永',       start:1848, end:1854, period:'江戸時代'},
+  {key:'koka',    name:'弘化',       start:1844, end:1848, period:'江戸時代'},
+  {key:'tempo',   name:'天保',       start:1830, end:1844, period:'江戸時代'},
+  {key:'bunsei',  name:'文政',       start:1818, end:1830, period:'江戸時代'},
+  {key:'bunka',   name:'文化',       start:1804, end:1818, period:'江戸時代'},
+  {key:'kyowa',   name:'享和',       start:1801, end:1804, period:'江戸時代'},
+  {key:'kansei',  name:'寛政',       start:1789, end:1801, period:'江戸時代'},
+  {key:'tenmei',  name:'天明',       start:1781, end:1789, period:'江戸時代'},
+  {key:'anei',    name:'安永',       start:1772, end:1781, period:'江戸時代'},
+  {key:'meiwa',   name:'明和',       start:1764, end:1772, period:'江戸時代'},
+  {key:'horeki',  name:'宝暦',       start:1751, end:1764, period:'江戸時代'},
+  {key:'kan_en',  name:'寛延',       start:1748, end:1751, period:'江戸時代'},
+  {key:'enkyo',   name:'延享',       start:1744, end:1748, period:'江戸時代'},
+  {key:'kanpo',   name:'寛保',       start:1741, end:1744, period:'江戸時代'},
+  {key:'genbun',  name:'元文',       start:1736, end:1741, period:'江戸時代'},
+  {key:'kyoho',   name:'享保',       start:1716, end:1736, period:'江戸時代'},
+  {key:'shotoku', name:'正徳',       start:1711, end:1716, period:'江戸時代'},
+  {key:'hoei',    name:'宝永',       start:1704, end:1711, period:'江戸時代'},
+  {key:'genroku', name:'元禄',       start:1688, end:1704, period:'江戸時代'},
+  {key:'jokyo',   name:'貞享',       start:1684, end:1688, period:'江戸時代'},
+  {key:'tenna',   name:'天和',       start:1681, end:1684, period:'江戸時代'},
+  {key:'enpoh',   name:'延宝',       start:1673, end:1681, period:'江戸時代'},
+  {key:'kanbun',  name:'寛文',       start:1661, end:1673, period:'江戸時代'},
+  {key:'manji',   name:'万治',       start:1658, end:1661, period:'江戸時代'},
+  {key:'meireki', name:'明暦',       start:1655, end:1658, period:'江戸時代'},
+  {key:'joo',     name:'承応',       start:1652, end:1655, period:'江戸時代'},
+  {key:'keian',   name:'慶安',       start:1648, end:1652, period:'江戸時代'},
+  {key:'shoho',   name:'正保',       start:1644, end:1648, period:'江戸時代'},
+  {key:'kanei',   name:'寛永',       start:1624, end:1644, period:'江戸時代'},
+  {key:'genna',   name:'元和',       start:1615, end:1624, period:'江戸時代'},
+  {key:'keicho',  name:'慶長',       start:1596, end:1615, period:'安土桃山〜江戸'},
+  {key:'bunroku', name:'文禄',       start:1592, end:1596, period:'安土桃山時代'},
+  {key:'tensho',  name:'天正',       start:1573, end:1592, period:'安土桃山時代'},
+  {key:'genki',   name:'元亀',       start:1570, end:1573, period:'安土桃山時代'},
+  {key:'eiroku',  name:'永禄',       start:1558, end:1570, period:'戦国時代'},
+  {key:'koji',    name:'弘治',       start:1555, end:1558, period:'戦国時代'},
+  {key:'tenbun',  name:'天文',       start:1532, end:1555, period:'戦国時代'},
+  {key:'kyoroku', name:'享禄',       start:1528, end:1532, period:'戦国時代'},
+  {key:'daiei',   name:'大永',       start:1521, end:1528, period:'戦国時代'},
+  {key:'eiryo',   name:'永正',       start:1504, end:1521, period:'戦国時代'},
+  {key:'bunki',   name:'文亀',       start:1501, end:1504, period:'戦国時代'},
+  {key:'meio',    name:'明応',       start:1492, end:1501, period:'室町時代'},
+  {key:'entoku',  name:'延徳',       start:1489, end:1492, period:'室町時代'},
+  {key:'chokyo',  name:'長享',       start:1487, end:1489, period:'室町時代'},
+  {key:'bunmei',  name:'文明',       start:1469, end:1487, period:'室町時代'},
+  {key:'onin',    name:'応仁',       start:1467, end:1469, period:'室町時代'},
+  {key:'bunsho',  name:'文正',       start:1466, end:1467, period:'室町時代'},
+  {key:'kansho',  name:'寛正',       start:1460, end:1466, period:'室町時代'},
+  {key:'choroku', name:'長禄',       start:1457, end:1460, period:'室町時代'},
+  {key:'kosho',   name:'康正',       start:1455, end:1457, period:'室町時代'},
+  {key:'kyotoku', name:'享徳',       start:1452, end:1455, period:'室町時代'},
+  {key:'hototoku',name:'宝徳',       start:1449, end:1452, period:'室町時代'},
+  {key:'bunnan',  name:'文安',       start:1444, end:1449, period:'室町時代'},
+  {key:'kakitsu', name:'嘉吉',       start:1441, end:1444, period:'室町時代'},
+  {key:'eikyou',  name:'永享',       start:1429, end:1441, period:'室町時代'},
+  {key:'shocho',  name:'正長',       start:1428, end:1429, period:'室町時代'},
+  {key:'oei',     name:'応永',       start:1394, end:1428, period:'室町時代'},
+  {key:'meitoku', name:'明徳',       start:1390, end:1394, period:'室町時代'},
+  {key:'kakei',   name:'嘉慶',       start:1387, end:1390, period:'室町時代'},
+  {key:'shitoku', name:'至徳',       start:1384, end:1387, period:'室町時代'},
+  {key:'eitoku',  name:'永徳',       start:1381, end:1384, period:'室町時代（北朝）', isNorth:true},
+  {key:'koryaku', name:'康暦',       start:1379, end:1381, period:'室町時代（北朝）', isNorth:true},
+  {key:'kouwa_n', name:'弘和',       start:1381, end:1384, period:'南北朝（南朝）',   isSouth:true},
+  {key:'tentoku', name:'天授',       start:1375, end:1381, period:'南北朝（南朝）',   isSouth:true},
+  {key:'eiwa',    name:'永和',       start:1375, end:1379, period:'南北朝（北朝）',   isNorth:true},
+  {key:'bunchu',  name:'文中',       start:1372, end:1375, period:'南北朝（南朝）',   isSouth:true},
+  {key:'oan',     name:'応安',       start:1368, end:1375, period:'南北朝（北朝）',   isNorth:true},
+  {key:'kentoku', name:'建徳',       start:1370, end:1372, period:'南北朝（南朝）',   isSouth:true},
+  {key:'shohei',  name:'正平',       start:1346, end:1370, period:'南北朝（南朝）',   isSouth:true},
+  {key:'joji',    name:'貞治',       start:1362, end:1368, period:'南北朝（北朝）',   isNorth:true},
+  {key:'koan',    name:'康安',       start:1361, end:1362, period:'南北朝（北朝）',   isNorth:true},
+  {key:'enbun',   name:'延文',       start:1356, end:1361, period:'南北朝（北朝）',   isNorth:true},
+  {key:'bunna',   name:'文和',       start:1352, end:1356, period:'南北朝（北朝）',   isNorth:true},
+  {key:'kannoh',  name:'観応',       start:1350, end:1352, period:'南北朝（北朝）',   isNorth:true},
+  {key:'jowa',    name:'貞和',       start:1345, end:1350, period:'南北朝（北朝）',   isNorth:true},
+  {key:'kohei',   name:'興国',       start:1340, end:1346, period:'南北朝（南朝）',   isSouth:true},
+  {key:'rekio',   name:'暦応',       start:1338, end:1345, period:'南北朝（北朝）',   isNorth:true},
+  {key:'engen',   name:'延元',       start:1336, end:1340, period:'南北朝（南朝）',   isSouth:true},
+  {key:'kenmu_n', name:'建武（北朝）', start:1336, end:1338, period:'南北朝（北朝）',  isNorth:true},
+  {key:'kenmu_s', name:'建武（南朝）', start:1334, end:1336, period:'南北朝移行期'},
+];
+
+const eto    = ['子','丑','寅','卯','辰','巳','午','未','申','酉','戌','亥'];
+const etoRead= ['ね','うし','とら','う','たつ','み','うま','ひつじ','さる','とり','いぬ','い'];
+
+function buildSelect() {
+  const sel = document.getElementById('era');
+  let lastPeriod = '';
+  eras.forEach(e => {
+    if (e.period !== lastPeriod) {
+      const og = document.createElement('optgroup');
+      og.label = e.period;
+      sel.appendChild(og);
+      lastPeriod = e.period;
+    }
+    const opt = document.createElement('option');
+    opt.value = e.key;
+    opt.textContent = e.name + '（' + e.start + '〜）';
+    sel.lastChild.appendChild(opt);
+  });
+}
+
+function convert() {
+  const eraKey = document.getElementById('era').value;
+  const yearNum = parseInt(document.getElementById('year').value);
+  const errEl = document.getElementById('error-msg');
+  const resultCard = document.getElementById('result-card');
+  errEl.style.display = 'none';
+  resultCard.style.display = 'none';
+
+  const era = eras.find(e => e.key === eraKey);
+  if (!yearNum || yearNum < 1) {
+    errEl.textContent = '1以上の年を入力してください。';
+    errEl.style.display = 'block';
+    return;
+  }
+
+  const seireki = era.start + yearNum - 1;
+  const maxYear = era.end;
+  const maxWareki = maxYear - era.start + 1;
+
+  if (seireki > maxYear || seireki < era.start) {
+    errEl.textContent = era.name + 'は1〜' + maxWareki + '年の範囲です。';
+    errEl.style.display = 'block';
+    return;
+  }
+
+  const currentYear = 2026;
+  const age = currentYear - seireki;
+  const ageMin = age - 1;
+  const etoIdx = ((seireki - 4) % 12 + 12) % 12;
+
+  document.getElementById('era-badge').textContent = era.name + yearNum + '年';
+  document.getElementById('period-tag').textContent = era.period;
+  document.getElementById('res-seireki').textContent = seireki + '年';
+
+  const ageRow = document.getElementById('age-row');
+  if (age > 150) {
+    ageRow.style.display = 'none';
+  } else {
+    ageRow.style.display = 'flex';
+    document.getElementById('res-age').textContent = age + '歳';
+    document.getElementById('res-note').textContent = '（' + ageMin + '〜' + age + '歳）';
+  }
+
+  document.getElementById('res-eto').textContent = eto[etoIdx] + '（' + etoRead[etoIdx] + '）';
+
+  const parallelRow = document.getElementById('parallel-row');
+  if (era.isNorth || era.isSouth) {
+    const otherSide = era.isNorth ? '南朝' : '北朝';
+    const parallels = eras.filter(e =>
+      e !== era &&
+      ((era.isNorth && e.isSouth) || (era.isSouth && e.isNorth)) &&
+      e.start <= seireki && e.end >= seireki
+    );
+    if (parallels.length > 0) {
+      const pText = parallels.map(p => {
+        const py = seireki - p.start + 1;
+        return p.name + py + '年（' + otherSide + '）';
+      }).join('\n');
+      document.getElementById('res-parallel').textContent = pText;
+      parallelRow.style.display = 'flex';
+    } else {
+      parallelRow.style.display = 'none';
+    }
+  } else {
+    parallelRow.style.display = 'none';
+  }
+
+  resultCard.style.display = 'block';
+  resultCard.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+}
+
+document.getElementById('year').addEventListener('keydown', e => {
+  if (e.key === 'Enter') convert();
+});
+
+buildSelect();
+</script>
+</body>
+</html>
